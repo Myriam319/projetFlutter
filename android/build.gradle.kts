@@ -1,4 +1,4 @@
-allprojects {
+flutterallprojects {
     repositories {
         google()
         mavenCentral()

@@ -1,35 +1,55 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Service gérant la logique du panier d'achat et sa sauvegarde locale.
 class CartService {
-  static const String key = "cart";
+  // Liste d'IDs de produits stockés en mémoire vive (RAM)
   List<int> cart = [];
 
+  CartService();
+
+  /// Charge le panier depuis le stockage physique du téléphone.
+  /// À appeler au démarrage de l'application.
   Future<void> loadCart() async {
     final prefs = await SharedPreferences.getInstance();
-    cart = prefs.getStringList(key)?.map(int.parse).toList() ?? [];
+    
+    // Récupère la liste de chaînes (StringList), 
+    // puis convertit chaque String en entier (int) pour remplir notre liste 'cart'.
+    // Si la liste n'existe pas encore, on initialise avec une liste vide [].
+    cart = prefs.getStringList('cart')?.map(int.parse).toList() ?? [];
   }
 
+  /// Sauvegarde l'état actuel de la liste 'cart' dans le stockage local.
+  Future<void> saveCart() async {
+    final prefs = await SharedPreferences.getInstance();
+    
+    // SharedPreferences ne stocke pas les entiers en liste, 
+    // on doit donc re-convertir nos IDs (int) en chaînes de caractères (String).
+    prefs.setStringList('cart', cart.map((e) => e.toString()).toList());
+  }
+
+  /// Vérifie si un produit spécifique est déjà présent dans le panier.
+  bool isInCart(int id) => cart.contains(id);
+
+  /// Ajoute ou retire un produit du panier (bascule).
+  /// Utile pour un bouton "Ajouter au panier / Retirer".
   Future<void> toggleCart(int id) async {
-    final prefs = await SharedPreferences.getInstance();
-
-    if (cart.contains(id)) {
-      cart.remove(id);
+    if (isInCart(id)) {
+      cart.remove(id); // Retire si présent
     } else {
-      cart.add(id);
+      cart.add(id);    // Ajoute si absent
     }
-
-    prefs.setStringList(key, cart.map((e) => e.toString()).toList());
+    // Très important : on sauvegarde après chaque modification 
+    // pour ne pas perdre les données si l'utilisateur quitte l'app.
+    await saveCart();
   }
 
-  bool isInCart(int id) {
-    return cart.contains(id);
-  }
-
+  /// Vide complètement le panier.
   Future<void> clearCart() async {
-    final prefs = await SharedPreferences.getInstance();
-    cart.clear();
-    prefs.setStringList(key, []);
+    cart.clear();    // Vide la liste en mémoire
+    await saveCart(); // Met à jour le stockage local
   }
 }
 
+// Création d'une instance unique accessible partout dans l'application.
 final cartService = CartService();
+

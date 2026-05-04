@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/favorites_service.dart';
 import '../services/cart_service.dart';
+import '../services/auth_service.dart'; // Import ajouté
 
 class ProductDetailPage extends StatefulWidget {
   final dynamic product;
@@ -21,7 +22,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       appBar: AppBar(
         title: Text(product["title"]),
         actions: [
-          // ❤️ Favori
           IconButton(
             icon: Icon(
               favoritesService.isFavorite(id)
@@ -34,8 +34,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               setState(() {});
             },
           ),
-
-          // 🛒 Panier
           IconButton(
             icon: Icon(
               cartService.isInCart(id)
@@ -44,60 +42,47 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               color: Colors.blue,
             ),
             onPressed: () async {
+              // --- VERIFICATION AUTHENTIFICATION ---
+              if (!authService.isAuthenticated) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text("Veuillez vous connecter pour ajouter au panier")),
+                );
+                return;
+              }
+              // -------------------------------------
               await cartService.toggleCart(id);
               setState(() {});
             },
           ),
         ],
       ),
-
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 🖼️ Image agrandie
             Image.network(
               product["images"][0],
               height: 380,
               width: double.infinity,
               fit: BoxFit.cover,
             ),
-
             const SizedBox(height: 20),
-
-            // 🏷️ Titre
             Text(
               product["title"],
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
-
             const SizedBox(height: 10),
-
-            // 💶 Prix
             Text(
               "${product["price"]} €",
-              style: const TextStyle(
-                fontSize: 22,
-                color: Colors.green,
-                fontWeight: FontWeight.w600,
-              ),
+              style: const TextStyle(fontSize: 22, color: Colors.green, fontWeight: FontWeight.w600),
             ),
-
             const SizedBox(height: 20),
-
-            // 📝 Description
             Text(
               product["description"],
               style: const TextStyle(fontSize: 16),
             ),
-
             const SizedBox(height: 30),
-
-            // 🛒 Bouton ajouter au panier
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -112,15 +97,20 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       : "Ajouter au panier",
                 ),
                 onPressed: () async {
+                  // --- VERIFICATION AUTHENTIFICATION ---
+                  if (!authService.isAuthenticated) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Veuillez vous connecter pour ajouter au panier")),
+                    );
+                    return;
+                  }
+                  // -------------------------------------
                   await cartService.toggleCart(id);
                   setState(() {});
                 },
               ),
             ),
-
             const SizedBox(height: 10),
-
-            // ❤️ Bouton ajouter aux favoris
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
@@ -146,4 +136,3 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 }
-
