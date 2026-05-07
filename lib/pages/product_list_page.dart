@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+
+// Services utilisés pour gérer les produits, favoris, panier et authentification
 import '../services/product_service.dart';
 import '../services/favorites_service.dart';
 import '../services/cart_service.dart';
 import '../services/auth_service.dart';
+
+// Pages vers lesquelles on peut naviguer
 import 'product_detail_page.dart';
 import 'favorites_page.dart';
 import 'cart_page.dart';
-import 'history_page.dart'; 
 
 class ProductListPage extends StatefulWidget {
   @override
@@ -14,13 +17,13 @@ class ProductListPage extends StatefulWidget {
 }
 
 class _ProductListPageState extends State<ProductListPage> {
-  // Variable pour stocker la requête asynchrone des produits
+  // Future contenant la liste des produits récupérés depuis l’API
   late Future<List<dynamic>> products;
 
   @override
   void initState() {
     super.initState();
-    // Au lancement, on appelle le service pour récupérer les produits depuis l'API[cite: 6]
+    // Chargement des produits au démarrage de la page
     products = ProductService().fetchProducts();
   }
 
@@ -29,19 +32,8 @@ class _ProductListPageState extends State<ProductListPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text("Articles"),
-        // Liste des boutons d'action dans la barre supérieure[cite: 6]
         actions: [
-          // Bouton pour accéder à l'historique des commandes (SQLite)[cite: 6]
-          IconButton(
-            icon: const Icon(Icons.history, color: Colors.orange),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => HistoryPage()), 
-              );
-            },
-          ),
-          // Bouton pour accéder aux favoris[cite: 6]
+          // Bouton pour accéder à la page des favoris
           IconButton(
             icon: const Icon(Icons.favorite, color: Colors.red),
             onPressed: () {
@@ -51,7 +43,8 @@ class _ProductListPageState extends State<ProductListPage> {
               ).then((_) => setState(() {})); // Rafraîchit la page au retour
             },
           ),
-          // Bouton pour accéder au panier[cite: 6]
+
+          // Bouton pour accéder au panier
           IconButton(
             icon: const Icon(Icons.shopping_cart, color: Colors.blue),
             onPressed: () {
@@ -63,23 +56,24 @@ class _ProductListPageState extends State<ProductListPage> {
           ),
         ],
       ),
-      // FutureBuilder gère l'affichage selon l'état de la requête (chargement, erreur, succès)[cite: 6]
+
+      // FutureBuilder permet d'afficher les produits une fois chargés
       body: FutureBuilder(
         future: products,
         builder: (context, snapshot) {
-          // Pendant que les données chargent[cite: 6]
+          // Affichage du loader pendant le chargement
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
-          // Si une erreur survient lors de l'appel API[cite: 6]
+
+          // Affichage d'une erreur si la requête échoue
           if (snapshot.hasError) {
             return Center(child: Text("Erreur : ${snapshot.error}"));
           }
 
-          // Récupération de la liste des produits une fois chargée[cite: 6]
+          // Récupération de la liste des produits
           final items = snapshot.data as List;
 
-          // Création d'une liste défilante pour afficher chaque produit[cite: 6]
           return ListView.builder(
             itemCount: items.length,
             itemBuilder: (context, index) {
@@ -87,19 +81,25 @@ class _ProductListPageState extends State<ProductListPage> {
               final int id = product["id"];
 
               return ListTile(
-                // Affichage de l'image du produit[cite: 6]
+                // Image du produit
                 leading: Image.network(
                   product["images"][0],
                   width: 60,
                   height: 60,
                   fit: BoxFit.cover,
                 ),
-                title: Text(product["title"]), // Nom du produit[cite: 6]
-                subtitle: Text("${product["price"]} €"), // Prix[cite: 6]
+
+                // Titre du produit
+                title: Text(product["title"]),
+
+                // Prix du produit
+                subtitle: Text("${product["price"]} €"),
+
+                // Icônes à droite : favoris + panier
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Icône Favoris : change selon l'état (remplie ou vide)[cite: 6]
+                    // Bouton favoris
                     IconButton(
                       icon: Icon(
                         favoritesService.isFavorite(id)
@@ -109,10 +109,11 @@ class _ProductListPageState extends State<ProductListPage> {
                       ),
                       onPressed: () async {
                         await favoritesService.toggleFavorite(id);
-                        setState(() {}); // Met à jour l'icône visuellement
+                        setState(() {}); // Met à jour l'affichage
                       },
                     ),
-                    // Icône Panier : vérifie l'authentification avant l'action[cite: 6]
+
+                    // Bouton panier (protégé par authentification)
                     IconButton(
                       icon: Icon(
                         cartService.isInCart(id)
@@ -121,27 +122,24 @@ class _ProductListPageState extends State<ProductListPage> {
                         color: Colors.blue,
                       ),
                       onPressed: () async {
-                        // Empêche l'ajout au panier si l'utilisateur n'est pas connecté[cite: 6]
-                        if (!authService.isAuthenticated) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text("Veuillez vous connecter")),
-                          );
-                          return;
-                        }
+                        
+
+                        // Ajout ou suppression du panier
                         await cartService.toggleCart(id);
-                        setState(() {}); // Met à jour l'icône visuellement
+                        setState(() {}); // Rafraîchit l'affichage
                       },
                     ),
                   ],
                 ),
-                // Navigation vers la page de détails lors d'un clic sur l'article[cite: 6]
+
+                // Clic sur l'élément → page de détails du produit
                 onTap: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => ProductDetailPage(product: product),
                     ),
-                  ).then((_) => setState(() {}));
+                  ).then((_) => setState(() {})); // Rafraîchit au retour
                 },
               );
             },

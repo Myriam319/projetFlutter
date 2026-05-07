@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/cart_service.dart';
 import '../services/product_service.dart';
-import '../services/database_service.dart'; 
+import '../services/supabase_order_service.dart'; // Nouvel import pour Supabase
 import 'product_detail_page.dart';
 
 class CartPage extends StatefulWidget {
@@ -15,7 +15,7 @@ class _CartPageState extends State<CartPage> {
   @override
   void initState() {
     super.initState();
-    // On recharge le panier depuis SharedPreferences avant d'afficher la page[cite: 2, 8]
+    // Chargement initial du panier depuis le stockage local[cite: 1, 8]
     _loadFuture = cartService.loadCart();
   }
 
@@ -23,12 +23,12 @@ class _CartPageState extends State<CartPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("Mon panier"),
+        title: const Text("Mon panier"),
         actions: [
           IconButton(
-            icon: Icon(Icons.delete_sweep),
+            icon: const Icon(Icons.delete_sweep),
             onPressed: () async {
-              // Action pour vider le panier sans valider[cite: 2, 8]
+              // Vide le panier local sans passer par Supabase[cite: 1, 8]
               await cartService.clearCart();
               setState(() {});
             },
@@ -37,27 +37,25 @@ class _CartPageState extends State<CartPage> {
       ),
       body: FutureBuilder(
         future: Future.wait([
-          ProductService().fetchProducts(), // Récupère les détails des produits[cite: 2, 10]
+          ProductService().fetchProducts(),
           _loadFuture!,
         ]),
         builder: (context, snapshot) {
           if (!snapshot.hasData) {
-            return Center(child: CircularProgressIndicator());
+            return const Center(child: CircularProgressIndicator());
           }
 
-          // Extraction des produits et filtrage selon les IDs dans le panier
           final products = snapshot.data![0] as List;
           final cartIds = cartService.cart;
           final cartProducts =
               products.where((p) => cartIds.contains(p["id"])).toList();
 
           if (cartProducts.isEmpty) {
-            return Center(child: Text("Votre panier est vide"));
+            return const Center(child: Text("Votre panier est vide"));
           }
 
           return Column(
             children: [
-              // Liste des produits dans le panier
               Expanded(
                 child: ListView.builder(
                   itemCount: cartProducts.length,
@@ -82,41 +80,51 @@ class _CartPageState extends State<CartPage> {
                 ),
               ),
 
-              // BOUTON VALIDER AVEC SAUVEGARDE SQLITE
+              // BOUTON VALIDER (Sauvegarde sur Supabase)
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    minimumSize: Size(double.infinity, 50),
+                    minimumSize: const Size(double.infinity, 50),
                     backgroundColor: Colors.green,
                   ),
                   onPressed: () async {
-                    // 1. SAUVEGARDE DANS L'HISTORIQUE (SQLite)
-                    // On passe la liste des produits pour enregistrer les noms et prix au moment de l'achat
-                    // await databaseService.saveOrder(cartProducts); 
-
-                    // 2. AFFICHAGE DE LA CONFIRMATION
-                    showDialog(
-                      context: context,
-                      builder: (_) => AlertDialog(
-                        title: Text("Commande validée"),
-                        content: Text(
-                            "Votre panier a été sauvegardé dans l'historique et validé avec succès !"),
-                        actions: [
-                          TextButton(
-                            onPressed: () async {
-                              Navigator.pop(context);
-                              // 3. VIDAGE DU PANIER (SharedPreferences)[cite: 2, 8]
-                              await cartService.clearCart();
-                              setState(() {});
-                            },
-                            child: Text("OK"),
-                          )
-                        ],
-                      ),
-                    );
+                    try {
+                      // 1. Sauvegarde l'historique dans Supabase via le service
+                      await orderService.saveOrderToSupabase(cartProducts);
+                      
+                      // 2. Affiche le message de succès si la sauvegarde a réussi
+                      if (!mounted) return;
+                      showDialog(
+                        context: context,
+                        builder: (_) => AlertDialog(
+                          title: const Text("Commande validée"),
+                          content: const Text("Votre historique a été sauvegardé sur Supabase !"),
+                          actions: [
+                            TextButton(
+                              onPressed: () async {
+                                Navigator.pop(context);
+                                // 3. On vide le panier localement seulement après confirmation[cite: 1, 8]
+                                await cartService.clearCart();
+                                setState(() {});
+                              },
+                              child: const Text("OK"),
+                            )
+                          ],
+                        ),
+                      );
+                    } catch (e) {
+                      // Gestion des erreurs (ex: problème de connexion Supabase)
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text("Erreur de sauvegarde : $e"),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
                   },
-                  child: Text(
+                  child: const Text(
                     "Valider le panier",
                     style: TextStyle(fontSize: 18, color: Colors.white),
                   ),

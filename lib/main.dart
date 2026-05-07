@@ -9,10 +9,16 @@ import 'pages/favorites_page.dart';
 import 'services/favorites_service.dart';
 import 'services/cart_service.dart';
 import 'services/auth_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() async {
   // Nécessaire pour initialiser les SharedPreferences avant le runApp
   WidgetsFlutterBinding.ensureInitialized();
+  
+  await Supabase.initialize(
+    url: 'https://cjzdkqymvxxsrxtwntor.supabase.co',
+    anonKey: 'sb_publishable_2lC0txrcQXppZZ6-ghPVgA_FIatop9o', // Utilisez la clé de votre image Cap.PNG
+  );
 
   // 1. On charge les données persistantes (Token, Favoris, Panier)
   await authService.loadToken();

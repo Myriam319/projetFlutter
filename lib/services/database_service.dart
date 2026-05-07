@@ -38,7 +38,7 @@ class DatabaseService {
     });
   }
 
-  /// ⭐ NOUVEAU : Récupère l'historique complet
+  ///  Récupère l'historique complet
   /// Trié du plus récent au plus ancien (id DESC)
   Future<List<Map<String, dynamic>>> getOrderHistory() async {
     final dbClient = await db;
@@ -46,7 +46,7 @@ class DatabaseService {
     return await dbClient.query('orders', orderBy: "id DESC");
   }
 
-  /// ⭐ OPTIONNEL : Supprimer une commande spécifique
+  /// Supprimer une commande spécifique
   Future<void> deleteOrder(int id) async {
     final dbClient = await db;
     await dbClient.delete(
@@ -56,7 +56,7 @@ class DatabaseService {
     );
   }
 
-  /// ⭐ OPTIONNEL : Vider tout l'historique
+  ///  Vider tout l'historique
   Future<void> clearHistory() async {
     final dbClient = await db;
     await dbClient.delete('orders');
